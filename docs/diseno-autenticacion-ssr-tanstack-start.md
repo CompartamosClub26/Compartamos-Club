@@ -116,3 +116,25 @@ No añadir todavía una versión arbitraria de `@supabase/ssr` ni copiar el mód
 - Base de datos Lovable: sin consultas ni escrituras en esta revisión.
 - Publicación: sigue despublicado.
 - Siguiente paso técnico: validar compatibilidad de paquetes y API de cookies en una rama de trabajo aislada; después implementar OTP SSR y pruebas, sin fusionar ni desplegar.
+
+
+## Anexo — contraste con documentación oficial (29-11-2026)
+
+Se contrastó el diseño con la guía oficial vigente de Supabase para TanStack Start y las guías de server functions/autenticación de TanStack.
+
+- Supabase publica un quickstart específico para TanStack Start. Propone `@supabase/ssr` con `createServerClient`, leer cookies con `getCookies()`, escribirlas con `setCookie()`, y encapsular consultas del servidor en `createServerFn`. Esto confirma que la arquitectura propuesta corresponde al framework, no es una adaptación improvisada.
+- TanStack indica expresamente que una guarda de ruta solo mejora la navegación: cada server function que accede a datos privados debe comprobar autenticación y autorización dentro del handler.
+- TanStack documenta `createCsrfMiddleware` para server functions y, si existe `src/start.ts`, exige instalarlo explícitamente. El proyecto ya lo tiene; se conserva.
+- La guía de TanStack recomienda cookies HttpOnly, Secure en producción, SameSite y Path; la guía de Supabase exige implementar correctamente `getAll` y `setAll` en el cliente SSR para evitar sesiones inestables.
+- El quickstart de Supabase advierte que sus pasos son para poner una app en marcha, no una configuración lista para producción. Por eso no se copiará literalmente su ejemplo de consulta pública ni se relajarán las políticas RLS del piloto.
+
+### Regla de implementación
+
+El adaptador SSR se escribirá contra las APIs exportadas por las versiones fijadas en el lockfile del proyecto. El cliente Supabase se creará por petición, nunca como singleton global. Se probará la rotación de refresh tokens y la escritura de múltiples cookies sin reemplazar cabeceras Set-Cookie previas. Las server functions de OTP usarán validación Zod, respuestas neutras contra enumeración y limitación de intentos; las funciones de perfil/moderación verificarán el usuario y el rol en servidor y en PostgreSQL.
+
+### Fuentes oficiales contrastadas
+
+- Supabase, quickstart específico de TanStack Start: https://supabase.com/docs/guides/getting-started/quickstarts/tanstack
+- Supabase, creación de clientes SSR: https://supabase.com/docs/guides/auth/server-side/creating-a-client
+- TanStack Start, primitivas de autenticación del servidor: https://tanstack.com/start/latest/docs/framework/react/guide/authentication-server-primitives
+- TanStack Start, server functions y CSRF: https://tanstack.com/start/latest/docs/framework/react/guide/server-functions
