@@ -81,3 +81,38 @@ Los nombres son contratos de diseño; todavía no están implementados en la apl
 ## Criterio de salida
 
 Este trabajo solo podrá llamarse listo cuando el flujo OTP, las cookies SSR, las pruebas de aislamiento A/B, la autorización Director/administrador, la revisión legal y la integración completa estén demostrados con evidencia reproducible. No equivale a lanzamiento público.
+
+
+## Anexo — verificación del proyecto Lovable (29-11-2026)
+
+Lectura realizada en modo solo lectura sobre el commit Lovable `d6f11d5711d56d64bed1e6c2a8eeb642135e730a`. No se editaron archivos del proyecto.
+
+### Versiones confirmadas en `package.json`
+
+- `@tanstack/react-start`: `1.168.60` (fijada).
+- `@tanstack/react-router`: `1.170.41` (fijada).
+- `@tanstack/router-plugin`: `1.168.42` (fijada).
+- `react`: `^19.2.0`.
+- `zod`: `^3.25.76`.
+- `nitro`: `3.0.260603-beta`.
+- Gestor y lockfile: Bun, `bun.lock`.
+- `@supabase/supabase-js` y `@supabase/ssr`: no están declarados en dependencias.
+
+### Comprobaciones del código
+
+- `src/start.ts` ya registra `createStart`, middleware de errores y `createCsrfMiddleware` para server functions. La protección CSRF existente debe conservarse.
+- `src/server.ts` es el adaptador de entrada SSR y normaliza errores; no implementa autenticación.
+- `src/router.tsx` crea el router y no contiene guardas de sesión.
+- Búsqueda literal en el árbol del proyecto: no hay uso de `createServerFn`, cliente Supabase, ni utilidades `getCookie`/`setCookie` en código ejecutable. Las coincidencias de `createServerFn`/Supabase son documentación o pruebas que verifican su ausencia.
+- `src/lib/registro.ts` mantiene el esquema demostrativo actual y contempla las tres modalidades. No se modifica para el piloto; la nueva ruta debe restringir en servidor a Bogotá y Buscar pareja.
+
+### Decisión técnica tras la verificación
+
+No añadir todavía una versión arbitraria de `@supabase/ssr` ni copiar el módulo OTP portable. Antes de escribir el adaptador de cookies hay que contrastar la API exacta de TanStack Start `1.168.60` y la compatibilidad de versiones de Supabase SSR con este runtime Nitro. La primera implementación debe ser pequeña y aislada: cliente de servidor, cliente de navegador si realmente se necesita, y pruebas de cookies/sesión. Mantener sin cambios `src/start.ts`, `src/server.ts`, `src/router.tsx` salvo modificaciones justificadas por pruebas.
+
+### Estado después de esta revisión
+
+- Proyecto original: sin cambios.
+- Base de datos Lovable: sin consultas ni escrituras en esta revisión.
+- Publicación: sigue despublicado.
+- Siguiente paso técnico: validar compatibilidad de paquetes y API de cookies en una rama de trabajo aislada; después implementar OTP SSR y pruebas, sin fusionar ni desplegar.
