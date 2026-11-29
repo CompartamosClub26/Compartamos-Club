@@ -122,8 +122,8 @@ end;
 $pending_taxonomy$;
 
 select public.test_expect_error(
-  $insert into public.profile_goals(user_id, objetivo)
-    values ('11111111-1111-4111-8111-111111111111', 'pareja')$,
+  $goal$insert into public.profile_goals(user_id, objetivo)
+    values ('11111111-1111-4111-8111-111111111111', 'pareja')$goal$,
   'row-level security policy'
 );
 
