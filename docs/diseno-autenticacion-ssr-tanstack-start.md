@@ -165,3 +165,39 @@ El servicio de consultas de Lovable alcanzó su límite temporal de acciones de 
 ### Acción segura siguiente
 
 Cuando vuelva a estar disponible la consulta de catálogos, completar solo lectura: privilegios del esquema `private`, ACL de funciones y tablas, definiciones de funciones, políticas internas, triggers, extensiones, migraciones y configuración de Auth/OTP. Después comparar con las 11 migraciones versionadas y proponer cualquier ajuste como migración nueva, reversible y probada en PostgreSQL aislado antes de solicitar autorización para producción.
+
+## Anexo — auditoría de las 11 migraciones y cobertura de pruebas (29-11-2026)
+
+Se leyeron en GitHub las 11 migraciones completas y el archivo supabase/tests/security_integration.sql, además de los dos workflows de CI. Esta revisión fue estática; no ejecutó SQL ni modificó la base activa.
+
+### Lo que sí queda respaldado por el código y las pruebas
+
+- La secuencia versionada 0001–0011 aplica de forma ordenada el esquema, RLS, endurecimiento de perfiles, retiro de consentimientos, congelamiento de intereses/objetivos y privilegios por columna.
+- La prueba de integración crea usuarios ficticios en PostgreSQL aislado, aplica las migraciones en orden y verifica aislamiento A/B, bloqueo de cambios mientras el perfil está pendiente, protección de estados, cola del Director, verificación telefónica manual, auto-moderación bloqueada, limitaciones del administrador técnico y retiro de consentimiento.
+- La prueba también comprueba que un perfil aprobado vuelve a pendiente cuando el titular modifica datos personales.
+- CI separa typecheck/pruebas de aplicación y prueba SQL en PostgreSQL 16. La base usada por ese workflow es desechable; no es el proyecto Supabase activo.
+
+### Hallazgo funcional que debe resolverse antes de consentimientos reales
+
+La tabla consent_documents contiene tipo, version, sha256 y vigente_desde, pero el esquema inspeccionado no define fecha de fin, estado de retiro ni una regla única para identificar la versión vigente de cada tipo. Las funciones crear_perfil, enviar_revision y resolver_revision comprueban que existan cuatro tipos distintos con vigente_desde <= now(); no comprueban que cada documento sea la última versión aprobada por el negocio.
+
+Consecuencia: si se conserva una versión anterior con fecha de inicio pasada, el sistema puede aceptar esa versión aunque ya se haya publicado otra más reciente. Antes de recopilar aceptaciones reales, definir una regla inequívoca de versión vigente (por ejemplo, vigencia con intervalo/estado y restricción para que haya una sola versión activa por tipo), actualizar las tres validaciones y añadir pruebas de rechazo de versiones retiradas/obsoletas. No se deben inventar ni cargar textos legales para resolverlo.
+
+### Otros pendientes identificados
+
+1. **Provisionamiento del Director:** 0001 deja los roles sin semillas y comenta que el primer Director debe crearse mediante operación SQL controlada después de verificar identidad. Falta documentar y ensayar el procedimiento de alta, MFA, recuperación y auditoría sin exponer credenciales ni permitir autoasignación.
+2. **Bitácora:** hoy se registra cambio de estado y verificación telefónica. No se encontró cobertura equivalente para cambios de datos personales, retiros de consentimiento ni eventos de seguridad. Definir qué eventos y metadatos deben auditarse, evitando guardar datos sensibles innecesarios.
+3. **Pruebas de privilegios:** la integración no verifica de forma exhaustiva el acceso anon a todas las RPC, el acceso directo a private.user_roles/private.audit_log, las ACL de funciones de disparador, ni la inmutabilidad de la bitácora. Deben añadirse pruebas específicas tras confirmar ACL y comportamiento en PostgreSQL.
+4. **OTP y sesión web:** no existen pruebas de entrega/verificación OTP, cookies SSR, renovación de sesión, logout, limitación de intentos o ausencia de tokens en almacenamiento/logs. Es una fase separada todavía no implementada.
+5. **Retiro de consentimiento:** la operación está probada para retiro único y bloqueo de reactivación; falta definir la experiencia y el efecto de retirar un consentimiento obligatorio sobre un perfil ya aprobado (suspensión, baja o bloqueo de acceso) y probar la regla acordada.
+6. **Estado de baja solicitada:** existe el valor baja_solicitada en el enum, pero no se encontró en estas migraciones un flujo funcional completo que lo solicite, tramite y cierre. No habilitar esa opción en interfaz hasta definir su tratamiento.
+
+### Resultado de la auditoría estática
+
+- **Aprobable como base de pruebas aisladas:** sí, con el alcance descrito y sin confundirlo con producción.
+- **Aprobable para recibir perfiles/consentimientos reales:** todavía no.
+- **Aprobable para publicar el piloto:** todavía no; falta autenticación OTP SSR, pruebas de sesión, definición de documentos legales vigentes, provisionamiento del Director, cobertura de auditoría y comparación exhaustiva con el esquema activo.
+
+### Siguiente trabajo seguro
+
+Preparar una propuesta técnica aditiva para versionado/vigencia de documentos y ampliar pruebas de ACL/auditoría en PostgreSQL aislado. Mantenerla en esta rama de diseño. No aplicar migraciones al Supabase activo, no fusionar PR #6 y no publicar sin revisión y autorización separadas.
