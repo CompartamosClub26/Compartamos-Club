@@ -86,8 +86,8 @@ select public.test_assert_true(
 -- INSERT is rejected with an RLS exception; UPDATE/DELETE affect zero rows
 -- because the member no longer satisfies the policy's USING predicate.
 select public.test_expect_error(
-  $insert into public.profile_interests(user_id, interes)
-    values ('11111111-1111-4111-8111-111111111111', 'Fotografía')$,
+  $insert$insert into public.profile_interests(user_id, interes)
+    values ('11111111-1111-4111-8111-111111111111', 'Fotografía')$insert$,
   'row-level security policy'
 );
 
