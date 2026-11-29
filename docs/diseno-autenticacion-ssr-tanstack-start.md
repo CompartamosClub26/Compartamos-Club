@@ -138,3 +138,30 @@ El adaptador SSR se escribirá contra las APIs exportadas por las versiones fija
 - Supabase, creación de clientes SSR: https://supabase.com/docs/guides/auth/server-side/creating-a-client
 - TanStack Start, primitivas de autenticación del servidor: https://tanstack.com/start/latest/docs/framework/react/guide/authentication-server-primitives
 - TanStack Start, server functions y CSRF: https://tanstack.com/start/latest/docs/framework/react/guide/server-functions
+
+
+## Anexo — inventario de Supabase activo en solo lectura (29-11-2026)
+
+Se consultaron únicamente catálogos del sistema mediante `SELECT` en el proyecto Lovable. No se leyeron filas de miembros, no se insertó, actualizó ni eliminó información y no se ejecutó DDL.
+
+### Esquema observado
+
+- Tablas públicas: `profiles`, `profile_interests`, `profile_goals`, `consent_documents`, `user_consents`.
+- Tablas internas: `private.user_roles`, `private.audit_log`.
+- Las siete tablas anteriores reportaron RLS habilitada. Ninguna reportó `FORCE ROW LEVEL SECURITY`.
+- En las tablas públicas se observaron políticas de lectura propia, escritura propia y acceso público de solo lectura a documentos de consentimiento. Las funciones públicas de revisión están limitadas a `authenticated`.
+- El perfil tiene ciudad por defecto Bogotá y el objetivo de base de datos está restringido al valor `pareja`, consistente con el piloto.
+- Se observaron los enums de estados, tipos de consentimiento, roles privilegiados y métodos de verificación esperados.
+- Se observaron funciones `SECURITY DEFINER` de revisión/moderación con `search_path` vacío y disparadores de protección/auditoría sobre perfiles.
+
+### Hallazgo para endurecimiento
+
+La inspección de privilegios reportó `EXECUTE` efectivo para `anon` en las funciones internas `private.audit_profile_status()` y `private.guard_profile_update()`. Son funciones de disparador, no funciones de negocio invocables normalmente; además, la migración base revoca el uso del esquema `private` a `anon`. Por tanto, esto no demuestra por sí solo una ruta explotable. Aun así, el principio de mínimo privilegio exige revocar explícitamente `EXECUTE` de `PUBLIC`, `anon` y `authenticated` sobre ambas funciones de disparador, dejando la ejecución ligada a sus triggers. Antes de preparar una migración correctiva se debe confirmar el ACL efectivo y probar que los triggers siguen funcionando después de la revocación.
+
+### Límite de esta revisión
+
+El servicio de consultas de Lovable alcanzó su límite temporal de acciones de base de datos durante las consultas adicionales de detalle. Por ello quedaron pendientes la lectura de definiciones/ACL exactos desde el catálogo activo, el privilegio `USAGE` del esquema y la revisión de triggers/funciones adicionales. No se debe presentar este inventario como auditoría exhaustiva ni aplicar cambios hasta completar esas comprobaciones.
+
+### Acción segura siguiente
+
+Cuando vuelva a estar disponible la consulta de catálogos, completar solo lectura: privilegios del esquema `private`, ACL de funciones y tablas, definiciones de funciones, políticas internas, triggers, extensiones, migraciones y configuración de Auth/OTP. Después comparar con las 11 migraciones versionadas y proponer cualquier ajuste como migración nueva, reversible y probada en PostgreSQL aislado antes de solicitar autorización para producción.
